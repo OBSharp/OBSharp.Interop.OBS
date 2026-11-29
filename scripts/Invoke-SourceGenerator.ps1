@@ -100,6 +100,9 @@ $BindingHeaders = @(
     'libobs/obs-hevc.h'
     'libobs/obs-av1.h'
     'libobs/obs-nal.h'
+    # util/base.h 的 LOG_* 是匿名枚举，生成器只从清单里的头文件收集常量，
+    # 不列出它就拿不到这几个日志级别的枚举项（函数仍会经 obs.h 的包含链收集）
+    'libobs/util/base.h'
 )
 
 # 归属其它原生库的头文件；Library 是其符号真正所在的库名
