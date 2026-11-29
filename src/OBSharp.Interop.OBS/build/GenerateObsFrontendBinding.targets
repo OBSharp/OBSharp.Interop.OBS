@@ -1,0 +1,156 @@
+<Project>
+  <!-- 生成 obs-frontend-api.dll 的 C# 绑定。
+       obs-frontend-api.h 会 #include <obs.h>，同一个翻译单元里因此同时存在 libobs 与前端 API 的声明。
+       这里把 libobs 目录作为 -isystem 传入，交给生成器按「系统头」跳过：
+       系统头里的声明既不会生成导出函数，也不会生成类型定义，
+       前端产物中对这些类型的引用按外层命名空间解析到 OBSharp.Interop.OBS 的同名类型。
+       所以这里既不需要头文件副本，也不需要中和 EXPORT，更不需要产物后处理。
+       内部临时属性与项以 __ 开头，目标结束时清空。 -->
+
+  <PropertyGroup>
+    <ObsFrontendBindingNamespace Condition=" '$(ObsFrontendBindingNamespace)' == '' ">OBSharp.Interop.OBS.Frontend</ObsFrontendBindingNamespace>
+    <ObsFrontendLibraryName Condition=" '$(ObsFrontendLibraryName)' == '' ">obs-frontend-api</ObsFrontendLibraryName>
+    <ObsFrontendTrimPrefix Condition=" '$(ObsFrontendTrimPrefix)' == '' ">ObsFrontend</ObsFrontendTrimPrefix>
+    <ObsFrontendNativeMethodsClass Condition=" '$(ObsFrontendNativeMethodsClass)' == '' ">ObsFrontend</ObsFrontendNativeMethodsClass>
+    <!-- 导入类型要沿用 libobs 趟的名字：前缀必须取 libobs 趟的 trim-prefix 选项，
+         否则前端趟按 ObsFrontend 剥完会得到 ObsScene，外层命名空间解析不到 libobs 趟的 Scene -->
+    <ObsFrontendImportTrimPrefix Condition=" '$(ObsFrontendImportTrimPrefix)' == '' AND '$(LibobsTrimPrefix)' != '' ">$(LibobsTrimPrefix)</ObsFrontendImportTrimPrefix>
+    <ObsFrontendImportTrimPrefix Condition=" '$(ObsFrontendImportTrimPrefix)' == '' ">Obs</ObsFrontendImportTrimPrefix>
+  </PropertyGroup>
+
+  <Target Name="__InitObsFrontendBindingPaths" DependsOnTargets="InitializeEnvironment">
+    <PropertyGroup>
+      <__ObsFrontendWorkDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'obs-bindings\', 'frontend\'))</__ObsFrontendWorkDirectory>
+
+      <__ObsFrontendTypeDefineDirectory>$(__ObsFrontendWorkDirectory)type_define\</__ObsFrontendTypeDefineDirectory>
+      <__ObsFrontendNativeMethodDirectory>$(__ObsFrontendWorkDirectory)native_method\</__ObsFrontendNativeMethodDirectory>
+      <__ObsFrontendManagedMethodDirectory>$(__ObsFrontendWorkDirectory)managed_method\</__ObsFrontendManagedMethodDirectory>
+      <__ObsFrontendConstantDirectory>$(__ObsFrontendWorkDirectory)constant\</__ObsFrontendConstantDirectory>
+
+      <__ObsFrontendResponseFile>$(__ObsFrontendWorkDirectory)generate.rsp</__ObsFrontendResponseFile>
+      <__ObsFrontendStamp>$(__ObsFrontendWorkDirectory)generate.stamp</__ObsFrontendStamp>
+
+      <__ObsFrontendIncludeDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'obs-bindings\', 'include\'))</__ObsFrontendIncludeDirectory>
+      <__ObsFrontendLibobsHeaderDirectory>$([MSBuild]::NormalizeDirectory('$(ObsDirectoryRoot)'))libobs\</__ObsFrontendLibobsHeaderDirectory>
+
+      <__WindowsSDKVersion Condition=" $([MSBuild]::IsOSPlatform('Windows')) ">$([Microsoft.Build.Utilities.ToolLocationHelper]::GetLatestSDKTargetPlatformVersion('Windows', '10.0'))</__WindowsSDKVersion>
+    </PropertyGroup>
+
+    <!-- 这个目标可能在一个构建里被多次触达（RestoreBindingCode 与 CoreCompile 前各一次），先清掉上次的项 -->
+    <ItemGroup>
+      <__ObsFrontendInclude Remove="@(__ObsFrontendInclude)" />
+      <__ObsFrontendSystemInclude Remove="@(__ObsFrontendSystemInclude)" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <!-- -I：只有 obsconfig.h 所在目录，它由本仓库生成，不属于系统头 -->
+      <__ObsFrontendInclude Include="$(__ObsFrontendIncludeDirectory.TrimEnd('\'))" />
+
+      <!-- -isystem：libobs 整个目录与 MSVC、Windows SDK，全部按系统头交给生成器跳过 -->
+      <__ObsFrontendSystemInclude Include="$(__ObsFrontendLibobsHeaderDirectory.TrimEnd('\'))" />
+      <__ObsFrontendSystemInclude Include="$(MSVCRoot)include" Condition=" '$(MSVCRoot)' != '' " />
+      <__ObsFrontendSystemInclude Include="$(WindowsSDKRoot)Include\$(__WindowsSDKVersion)\ucrt" Condition=" '$(WindowsSDKRoot)' != '' AND '$(__WindowsSDKVersion)' != '' " />
+      <__ObsFrontendSystemInclude Include="$(WindowsSDKRoot)Include\$(__WindowsSDKVersion)\um" Condition=" '$(WindowsSDKRoot)' != '' AND '$(__WindowsSDKVersion)' != '' " />
+      <__ObsFrontendSystemInclude Include="$(WindowsSDKRoot)Include\$(__WindowsSDKVersion)\shared" Condition=" '$(WindowsSDKRoot)' != '' AND '$(__WindowsSDKVersion)' != '' " />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="__WriteObsFrontendBindingResponseFile" DependsOnTargets="__InitObsFrontendBindingPaths">
+    <MakeDir Directories="$(__ObsFrontendWorkDirectory)" />
+
+    <ItemGroup>
+      <__ObsFrontendResponseLine Include="c" />
+      <__ObsFrontendResponseLine Include="--namespace $(ObsFrontendBindingNamespace)" />
+      <__ObsFrontendResponseLine Include="--library-name $(ObsFrontendLibraryName)" />
+      <__ObsFrontendResponseLine Include="--trim-prefix $(ObsFrontendTrimPrefix)" />
+      <__ObsFrontendResponseLine Include="--import-system-headers" />
+      <__ObsFrontendResponseLine Include="--import-trim-prefix $(ObsFrontendImportTrimPrefix)" />
+      <__ObsFrontendResponseLine Include="--default-native-methods-class-name $(ObsFrontendNativeMethodsClass)" />
+      <__ObsFrontendResponseLine Include="--return-string-marshaller $(ObsBindingReturnStringMarshaller)" />
+      <__ObsFrontendResponseLine Include="--nullable-handle-marshaller $(ObsBindingNullableHandleMarshaller)" />
+      <__ObsFrontendResponseLine Include="--type-define-output &quot;$(__ObsFrontendTypeDefineDirectory.TrimEnd('\'))&quot;" />
+      <__ObsFrontendResponseLine Include="--native-method-output &quot;$(__ObsFrontendNativeMethodDirectory.TrimEnd('\'))&quot;" />
+      <__ObsFrontendResponseLine Include="--managed-method-output &quot;$(__ObsFrontendManagedMethodDirectory.TrimEnd('\'))&quot;" />
+      <__ObsFrontendResponseLine Include="--constant-output &quot;$(__ObsFrontendConstantDirectory.TrimEnd('\'))&quot;" />
+      <__ObsFrontendResponseLine Include="@(ObsFrontendInclude->'--header &quot;%(FullPath)&quot;')" />
+      <__ObsFrontendResponseLine Include="--" />
+      <__ObsFrontendResponseLine Include="-x c" />
+      <__ObsFrontendResponseLine Include="@(__ObsFrontendInclude->'-I &quot;%(Identity)&quot;')" />
+      <__ObsFrontendResponseLine Include="@(__ObsFrontendSystemInclude->'-isystem &quot;%(Identity)&quot;')" />
+    </ItemGroup>
+
+    <WriteLinesToFile File="$(__ObsFrontendResponseFile)"
+                      Lines="@(__ObsFrontendResponseLine)"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true" />
+
+    <ItemGroup>
+      <__ObsFrontendResponseLine Remove="@(__ObsFrontendResponseLine)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- 产物缺失时只删 stamp，让下面目标的增量判定失效；不预先删除生成内容，输出目录由生成器自己清理。 -->
+  <Target Name="__EnsureObsFrontendBindingOutputs" DependsOnTargets="__InitObsFrontendBindingPaths">
+    <ItemGroup>
+      <__ObsFrontendTypeDefineFile Include="$(__ObsFrontendTypeDefineDirectory)*.g.d.cs" />
+      <__ObsFrontendNativeMethodFile Include="$(__ObsFrontendNativeMethodDirectory)*.cs" />
+    </ItemGroup>
+
+    <PropertyGroup>
+      <__ObsFrontendOutputsComplete>true</__ObsFrontendOutputsComplete>
+      <__ObsFrontendOutputsComplete Condition=" '@(__ObsFrontendTypeDefineFile)' == '' OR '@(__ObsFrontendNativeMethodFile)' == '' ">false</__ObsFrontendOutputsComplete>
+    </PropertyGroup>
+
+    <Delete Files="$(__ObsFrontendStamp)" Condition=" '$(__ObsFrontendOutputsComplete)' != 'true' " />
+
+    <ItemGroup>
+      <__ObsFrontendTypeDefineFile Remove="@(__ObsFrontendTypeDefineFile)" />
+      <__ObsFrontendNativeMethodFile Remove="@(__ObsFrontendNativeMethodFile)" />
+    </ItemGroup>
+    <PropertyGroup>
+      <__ObsFrontendOutputsComplete />
+    </PropertyGroup>
+  </Target>
+  <Target Name="GenerateObsFrontendBinding"
+          DependsOnTargets="InitializeEnvironment;InitializeObsConfig;GenerateLibobsBinding;__InitObsFrontendBindingPaths;__WriteObsFrontendBindingResponseFile;__EnsureObsFrontendBindingOutputs"
+          Inputs="@(ObsFrontendInclude);$(__ObsFrontendLibobsHeaderDirectory)**\*.h;$(__ObsFrontendIncludeDirectory)obsconfig.h;$(MSBuildThisFileFullPath)"
+          Outputs="$(__ObsFrontendStamp)">
+
+    <Error Condition=" !Exists('$(__ObsFrontendIncludeDirectory)obsconfig.h') "
+           Text="未找到 obsconfig.h：$(__ObsFrontendIncludeDirectory)obsconfig.h。请先运行目标 InitializeObsConfig。" />
+    <Error Condition=" '@(ObsFrontendInclude)' == '' OR !Exists('@(ObsFrontendInclude)') "
+           Text="未找到 obs-frontend-api 头文件：@(ObsFrontendInclude)" />
+    <Error Condition=" '$(__ObsFrontendLibobsHeaderDirectory)' == '' OR !Exists('$(__ObsFrontendLibobsHeaderDirectory)obs.h') "
+           Text="未找到 libobs 头文件：$(__ObsFrontendLibobsHeaderDirectory)obs.h。请先初始化 lib\obs-studio 子模块。" />
+
+    <MakeDir Directories="$(__ObsFrontendTypeDefineDirectory);$(__ObsFrontendNativeMethodDirectory);$(__ObsFrontendManagedMethodDirectory);$(__ObsFrontendConstantDirectory)" />
+
+    <Exec Command="$(ObsBindingGeneratorCommand) &quot;@$(__ObsFrontendResponseFile)&quot;"
+          EchoOff="true"
+          StandardOutputImportance="high"
+          StandardErrorImportance="high" />
+
+    <Touch Files="$(__ObsFrontendStamp)" AlwaysCreate="true" />
+
+    <!-- 路径属性刻意保留：Inputs/Outputs 依赖它们，清空会让增量判定拿到空值 -->
+  </Target>
+
+  <Target Name="__AddObsFrontendBindingSources"
+          BeforeTargets="CoreCompile"
+          DependsOnTargets="GenerateObsFrontendBinding">
+    <PropertyGroup>
+      <__ObsFrontendSourceRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'obs-bindings\', 'frontend\'))</__ObsFrontendSourceRoot>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <Compile Include="$(__ObsFrontendSourceRoot)type_define\*.cs" />
+      <Compile Include="$(__ObsFrontendSourceRoot)native_method\*.cs" />
+      <Compile Include="$(__ObsFrontendSourceRoot)managed_method\*.cs" />
+      <Compile Include="$(__ObsFrontendSourceRoot)constant\*.cs" />
+    </ItemGroup>
+
+    <PropertyGroup>
+      <__ObsFrontendSourceRoot />
+    </PropertyGroup>
+  </Target>
+</Project>

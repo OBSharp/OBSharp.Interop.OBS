@@ -41,6 +41,10 @@
     <NoWarn>$(NoWarn);1591;CA1711;CA1716</NoWarn>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <ObsRepositoryRoot>$(MSBuildThisFileDirectory)</ObsRepositoryRoot>
+  </PropertyGroup>
+
   <Import Project="$(MSBuildThisFileDirectory)Directory.Version.props" Condition="Exists('$(MSBuildThisFileDirectory)Directory.Version.props')" />
 
 </Project>

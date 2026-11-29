@@ -1,0 +1,48 @@
+<Project>
+  <PropertyGroup>
+    <!-- 仓库根目录（带尾部分隔符） -->
+    <ObsRepositoryRoot Condition=" '$(ObsRepositoryRoot)' == '' ">$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..\..\..'))</ObsRepositoryRoot>
+    <!-- obs-studio 源码目录；相对路径按仓库根目录解析 -->
+    <ObsDirectory Condition=" '$(ObsDirectory)' == '' ">$(ObsRepositoryRoot)lib\obs-studio\</ObsDirectory>
+    <ObsDirectoryRoot Condition=" '$(ObsDirectoryRoot)' == '' ">$([MSBuild]::NormalizeDirectory('$(ObsRepositoryRoot)', '$(ObsDirectory)'))</ObsDirectoryRoot>
+  </PropertyGroup>
+    
+  <PropertyGroup>
+    <ObsBindingReturnStringMarshaller Condition=" '$(ObsBindingReturnStringMarshaller)' == '' ">OBSharp.Interop.OBS.NoFreeUTF8StringMarshaller</ObsBindingReturnStringMarshaller>
+    <ObsBindingNullableHandleMarshaller Condition=" '$(ObsBindingNullableHandleMarshaller)' == '' ">OBSharp.Interop.OBS.NullableSafeHandleMarshaller</ObsBindingNullableHandleMarshaller>
+    <ObsBindingGeneratorCommand Condition=" '$(ObsBindingGeneratorCommand)' == '' ">dotnet tool run OBSharp.Interop.NativeBindGenerator --</ObsBindingGeneratorCommand>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- obs.dll 绑定的公开头文件清单：obs.h 是伞形头文件，其余公开头需要显式列出；
+         util\base.h 只为收集其中的 LOG_* 枚举常量。 -->
+    <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs.h" />
+    <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-data.h" />
+    <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-properties.h" />
+    <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-interaction.h" />
+    <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-missing-files.h" />
+    <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-source.h" />
+    <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-encoder.h" />
+    <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-output.h" />
+    <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-service.h" />
+    <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-hotkey.h" />
+    <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-audio-controls.h" />
+    <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-module.h" />
+    <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-avc.h" />
+    <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-hevc.h" />
+    <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-av1.h" />
+    <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-nal.h" />
+    <LibobsInclude Include="$(ObsDirectoryRoot)libobs\util\base.h" />
+    <ObsFrontendInclude Include="$(ObsDirectoryRoot)frontend\api\obs-frontend-api.h" />
+  </ItemGroup>
+
+
+  <Import Project="$(MSBuildThisFileDirectory)InitializeEnvironment.targets" />
+  <Import Project="$(MSBuildThisFileDirectory)InitializeObsConfig.targets" />
+  <Import Project="$(MSBuildThisFileDirectory)GenerateLibobsBinding.targets" />
+  <Import Project="$(MSBuildThisFileDirectory)GenerateObsFrontendBinding.targets" />
+
+  <Target Name="RestoreBindingCode" AfterTargets="Restore"
+          DependsOnTargets="InitializeEnvironment;InitializeObsConfig;GenerateLibobsBinding;GenerateObsFrontendBinding">
+  </Target>
+</Project>

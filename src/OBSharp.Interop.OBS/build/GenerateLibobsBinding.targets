@@ -1,0 +1,157 @@
+<Project>
+  <!-- 生成 obs.dll 的 C# 绑定：调用绑定生成器的 c 子命令，只解析 libobs 公开头文件。
+       生成器参数先写进响应文件，再让生成器用 @ 该文件的方式读取，避免超长命令行与路径引号问题。
+       产物写在 IntermediateOutputPath 下的中间目录，四个阶段各一个目录。
+
+       增量：以 stamp 为输出、头文件与 obsconfig 为输入，交给 MSBuild 判断。
+       本文件里的目标在一个构建里可能被触达两次（RestoreBindingCode 一次、CoreCompile 前一次），
+       所以路径属性不在目标结束时清空：它们是 Inputs/Outputs 的取值来源，清空会让第二次触达
+       拿到空值并退化成「每次完全生成」。同理，__InitLibobsBindingPaths 先清掉上一次的项再登记，
+       重复执行不会累积 -I 参数。产物缺失（例如手动删掉 *.cs）时只删 stamp 让增量失效，
+       不预先删除生成内容，交给生成器自己清理输出目录。
+
+       目标与属性都可以在命令行覆盖，例如 p:LibobsBindingNamespace=My.Namespace。
+       内部属性与项以 __ 开头。 -->
+
+  <PropertyGroup>
+    <LibobsBindingNamespace Condition=" '$(LibobsBindingNamespace)' == '' ">OBSharp.Interop.OBS</LibobsBindingNamespace>
+    <LibobsLibraryName Condition=" '$(LibobsLibraryName)' == '' ">obs</LibobsLibraryName>
+    <LibobsTrimPrefix Condition=" '$(LibobsTrimPrefix)' == '' ">Obs</LibobsTrimPrefix>
+    <LibobsNativeMethodsClass Condition=" '$(LibobsNativeMethodsClass)' == '' ">Obs</LibobsNativeMethodsClass>
+  </PropertyGroup>
+
+  <!-- 路径在依赖目标里计算：本文件在项目里导入得早，那时 IntermediateOutputPath 还没定义 -->
+  <Target Name="__InitLibobsBindingPaths" DependsOnTargets="InitializeEnvironment">
+    <PropertyGroup>
+      <__LibobsBindingWorkDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'obs-bindings\', 'libobs\'))</__LibobsBindingWorkDirectory>
+      <__LibobsBindingTypeDefineDirectory>$(__LibobsBindingWorkDirectory)type_define\</__LibobsBindingTypeDefineDirectory>
+      <__LibobsBindingNativeMethodDirectory>$(__LibobsBindingWorkDirectory)native_method\</__LibobsBindingNativeMethodDirectory>
+      <__LibobsBindingManagedMethodDirectory>$(__LibobsBindingWorkDirectory)managed_method\</__LibobsBindingManagedMethodDirectory>
+      <__LibobsBindingConstantDirectory>$(__LibobsBindingWorkDirectory)constant\</__LibobsBindingConstantDirectory>
+      <__LibobsBindingResponseFile>$(__LibobsBindingWorkDirectory)generate.rsp</__LibobsBindingResponseFile>
+      <__LibobsBindingStamp>$(__LibobsBindingWorkDirectory)generate.stamp</__LibobsBindingStamp>
+
+      <__LibobsBindingIncludeDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'obs-bindings\', 'include\'))</__LibobsBindingIncludeDirectory>
+
+      <__WindowsSDKVersion Condition=" $([MSBuild]::IsOSPlatform('Windows')) ">$([Microsoft.Build.Utilities.ToolLocationHelper]::GetLatestSDKTargetPlatformVersion('Windows', '10.0'))</__WindowsSDKVersion>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <__LibobsBindingInclude Remove="@(__LibobsBindingInclude)" />
+      <__LibobsBindingSystemInclude Remove="@(__LibobsBindingSystemInclude)" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <__LibobsBindingInclude Include="$(__LibobsBindingIncludeDirectory.TrimEnd('\'))" />
+      <__LibobsBindingInclude Include="$(ObsDirectoryRoot)libobs" />
+      <__LibobsBindingSystemInclude Include="$(MSVCRoot)include" Condition=" '$(MSVCRoot)' != '' " />
+      <__LibobsBindingSystemInclude Include="$(WindowsSDKRoot)Include\$(__WindowsSDKVersion)\ucrt" Condition=" '$(WindowsSDKRoot)' != '' AND '$(__WindowsSDKVersion)' != '' " />
+      <__LibobsBindingSystemInclude Include="$(WindowsSDKRoot)Include\$(__WindowsSDKVersion)\um" Condition=" '$(WindowsSDKRoot)' != '' AND '$(__WindowsSDKVersion)' != '' " />
+      <__LibobsBindingSystemInclude Include="$(WindowsSDKRoot)Include\$(__WindowsSDKVersion)\shared" Condition=" '$(WindowsSDKRoot)' != '' AND '$(__WindowsSDKVersion)' != '' " />
+    </ItemGroup>
+  </Target>
+
+  <!-- 生成器响应文件：每行一个参数；含空格的路径用双引号括起来，System.CommandLine 会按引号还原成单个参数 -->
+  <Target Name="__WriteLibobsBindingResponseFile" DependsOnTargets="__InitLibobsBindingPaths">
+    <MakeDir Directories="$(__LibobsBindingWorkDirectory)" />
+
+    <ItemGroup>
+      <__LibobsBindingResponseLine Remove="@(__LibobsBindingResponseLine)" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <__LibobsBindingResponseLine Include="c" />
+      <__LibobsBindingResponseLine Include="--namespace $(LibobsBindingNamespace)" />
+      <__LibobsBindingResponseLine Include="--library-name $(LibobsLibraryName)" />
+      <__LibobsBindingResponseLine Include="--trim-prefix $(LibobsTrimPrefix)" />
+      <__LibobsBindingResponseLine Include="--default-native-methods-class-name $(LibobsNativeMethodsClass)" />
+      <__LibobsBindingResponseLine Include="--return-string-marshaller $(ObsBindingReturnStringMarshaller)" />
+      <__LibobsBindingResponseLine Include="--nullable-handle-marshaller $(ObsBindingNullableHandleMarshaller)" />
+      <__LibobsBindingResponseLine Include="--type-define-output &quot;$(__LibobsBindingTypeDefineDirectory.TrimEnd('\'))&quot;" />
+      <__LibobsBindingResponseLine Include="--native-method-output &quot;$(__LibobsBindingNativeMethodDirectory.TrimEnd('\'))&quot;" />
+      <__LibobsBindingResponseLine Include="--managed-method-output &quot;$(__LibobsBindingManagedMethodDirectory.TrimEnd('\'))&quot;" />
+      <__LibobsBindingResponseLine Include="--constant-output &quot;$(__LibobsBindingConstantDirectory.TrimEnd('\'))&quot;" />
+      <__LibobsBindingResponseLine Include="@(LibobsInclude->'--header &quot;%(FullPath)&quot;')" />
+      <__LibobsBindingResponseLine Include="--" />
+      <__LibobsBindingResponseLine Include="-x c" />
+      <__LibobsBindingResponseLine Include="@(__LibobsBindingInclude->'-I &quot;%(Identity)&quot;')" />
+      <__LibobsBindingResponseLine Include="@(__LibobsBindingSystemInclude->'-isystem &quot;%(Identity)&quot;')" />
+    </ItemGroup>
+
+    <WriteLinesToFile File="$(__LibobsBindingResponseFile)"
+                      Lines="@(__LibobsBindingResponseLine)"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true" />
+  </Target>
+
+  <!-- 产物缺失时只删 stamp，让下面目标的增量判定失效，从而重新生成；
+       不在这里删除生成内容，输出目录由生成器自己清理。 -->
+  <Target Name="__EnsureLibobsBindingOutputs" DependsOnTargets="__InitLibobsBindingPaths">
+    <ItemGroup>
+      <__LibobsBindingTypeDefineFile Include="$(__LibobsBindingTypeDefineDirectory)*.g.d.cs" />
+      <__LibobsBindingNativeMethodFile Include="$(__LibobsBindingNativeMethodDirectory)*.cs" />
+    </ItemGroup>
+
+    <PropertyGroup>
+      <__LibobsBindingOutputsComplete>true</__LibobsBindingOutputsComplete>
+      <__LibobsBindingOutputsComplete Condition=" '@(__LibobsBindingTypeDefineFile)' == '' OR '@(__LibobsBindingNativeMethodFile)' == '' ">false</__LibobsBindingOutputsComplete>
+    </PropertyGroup>
+
+    <Delete Files="$(__LibobsBindingStamp)" Condition=" '$(__LibobsBindingOutputsComplete)' != 'true' " />
+
+    <ItemGroup>
+      <__LibobsBindingTypeDefineFile Remove="@(__LibobsBindingTypeDefineFile)" />
+      <__LibobsBindingNativeMethodFile Remove="@(__LibobsBindingNativeMethodFile)" />
+    </ItemGroup>
+    <PropertyGroup>
+      <__LibobsBindingOutputsComplete />
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="GenerateLibobsBinding"
+          DependsOnTargets="InitializeEnvironment;InitializeObsConfig;__InitLibobsBindingPaths;__WriteLibobsBindingResponseFile;__EnsureLibobsBindingOutputs"
+          Inputs="@(LibobsInclude);$(__LibobsBindingIncludeDirectory)obsconfig.h;$(MSBuildThisFileFullPath)"
+          Outputs="$(__LibobsBindingStamp)">
+
+    <Error Condition=" '@(LibobsInclude)' == '' "
+           Text="libobs 头文件清单为空。" />
+    <Error Condition=" !Exists('$(__LibobsBindingIncludeDirectory)obsconfig.h') "
+           Text="未找到 obsconfig.h：$(__LibobsBindingIncludeDirectory)obsconfig.h。请先运行目标 InitializeObsConfig。" />
+    <Error Condition=" $([MSBuild]::IsOSPlatform('Windows')) AND '$(MSVCRoot)' == '' "
+           Text="未找到 MSVC 工具集，请先运行目标 InitializeEnvironment。" />
+    <Error Condition=" $([MSBuild]::IsOSPlatform('Windows')) AND '$(WindowsSDKRoot)' == '' "
+           Text="未找到 Windows SDK，请先运行目标 InitializeEnvironment。" />
+
+    <Exec Command="$(ObsBindingGeneratorCommand) &quot;@$(__LibobsBindingResponseFile)&quot;"
+          EchoOff="true"
+          StandardOutputImportance="high"
+          StandardErrorImportance="high" />
+
+    <Touch Files="$(__LibobsBindingStamp)" AlwaysCreate="true" />
+
+    <ItemGroup>
+      <__LibobsBindingResponseLine Remove="@(__LibobsBindingResponseLine)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- 把生成出来的 C# 文件加入编译。这个目标本身不做增量判断、每次都在 CoreCompile 之前执行，
+       所以即使 GenerateLibobsBinding 因 stamp 命中被跳过，Compile 项仍然会被补上。 -->
+  <Target Name="__AddLibobsBindingSources"
+          BeforeTargets="CoreCompile"
+          DependsOnTargets="GenerateLibobsBinding">
+    <PropertyGroup>
+      <__LibobsBindingSourceRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'obs-bindings\', 'libobs\'))</__LibobsBindingSourceRoot>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <Compile Include="$(__LibobsBindingSourceRoot)type_define\*.cs" />
+      <Compile Include="$(__LibobsBindingSourceRoot)native_method\*.cs" />
+      <Compile Include="$(__LibobsBindingSourceRoot)managed_method\*.cs" />
+      <Compile Include="$(__LibobsBindingSourceRoot)constant\*.cs" />
+    </ItemGroup>
+
+    <PropertyGroup>
+      <__LibobsBindingSourceRoot />
+    </PropertyGroup>
+  </Target>
+</Project>

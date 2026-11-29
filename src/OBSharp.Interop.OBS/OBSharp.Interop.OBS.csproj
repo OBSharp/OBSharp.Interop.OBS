@@ -4,4 +4,5 @@
     <DisableRuntimeMarshalling>true</DisableRuntimeMarshalling>
   </PropertyGroup>
 
+  <Import Project="$(MSBuildThisFileDirectory)build\OBSharp.Interop.OBS.targets" />
 </Project>

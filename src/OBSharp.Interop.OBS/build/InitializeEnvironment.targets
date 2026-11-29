@@ -1,0 +1,110 @@
+<Project>
+  <!-- 在 Windows 上定位 CMake、MSVC 与 Windows SDK。
+       产出 CMakePath（cmake 可执行文件）、MSVCRoot（MSVC 工具集目录）、WindowsSDKRoot（Windows Kits 根目录）。
+       三个属性都可以在命令行预先指定（例如 p:CMakePath=...），预置值有效时不再探测。
+       内部属性与项以 __ 开头，InitializeEnvironment 结束时清空。非 Windows 平台不改动这三个属性。 -->
+  <!-- CMake 优先取 vswhere 找到的 Visual Studio 自带副本；MSVC 取该实例的默认工具集版本文件；
+       Windows SDK 根目录来自 Windows Kits 的注册表项。 -->
+
+  <PropertyGroup>
+    <!-- Program Files 的两位视图：环境变量先落到属性，条件里只引用属性 -->
+    <__ProgramFiles32>$([System.Environment]::GetEnvironmentVariable('ProgramFiles(x86)'))</__ProgramFiles32>
+    <__ProgramFiles64>$([System.Environment]::GetEnvironmentVariable('ProgramFiles'))</__ProgramFiles64>
+
+    <VsWherePath Condition=" '$(VsWherePath)' == '' AND '$(__ProgramFiles32)' != '' ">$(__ProgramFiles32)\Microsoft Visual Studio\Installer\vswhere.exe</VsWherePath>
+  </PropertyGroup>
+
+  <Target Name="InitializeEnvironment"
+          DependsOnTargets="__InitEnvironment;__FindCMake;__FindMSVC;__FindWindowsSDK">
+
+    <Error Condition=" '$(__IsWindows)' == 'True' AND ( '$(CMakePath)' == '' OR !Exists('$(CMakePath)') ) "
+           Text="未找到 cmake 可执行文件。请安装 Visual Studio 的 CMake 组件，或用属性 CMakePath 指定完整路径。" />
+    <Error Condition=" '$(__IsWindows)' == 'True' AND ( '$(MSVCRoot)' == '' OR !Exists('$(MSVCRoot)include') ) "
+           Text="未找到 MSVC 工具集。请安装 Visual Studio 的 C++ 生成工具，或用属性 MSVCRoot 指定 MSVC 工具集目录。" />
+    <Error Condition=" '$(__IsWindows)' == 'True' AND ( '$(WindowsSDKRoot)' == '' OR !Exists('$(WindowsSDKRoot)Include') ) "
+           Text="未找到 Windows SDK。请安装 Windows SDK，或用属性 WindowsSDKRoot 指定 Windows Kits 根目录。" />
+
+    <PropertyGroup>
+      <__IsWindows />
+      <__VsWherePath />
+      <__VsInstallationPath />
+      <__VsInstallationRoot />
+      <__MsvcVersionFile />
+      <__MsvcVersion />
+      <__KitsRoot10 />
+      <__ProgramFiles32 />
+      <__ProgramFiles64 />
+    </PropertyGroup>
+    <ItemGroup>
+      <__VsInstallLine Remove="@(__VsInstallLine)" />
+      <__MsvcVersionLine Remove="@(__MsvcVersionLine)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="__InitEnvironment">
+    <PropertyGroup>
+      <__IsWindows>$([MSBuild]::IsOSPlatform('Windows'))</__IsWindows>
+
+      <__VsWherePath Condition=" '$(__IsWindows)' == 'True' AND '$(VsWherePath)' != '' AND Exists('$(VsWherePath)') ">$(VsWherePath)</__VsWherePath>
+      <__VsWherePath Condition=" '$(__IsWindows)' == 'True' AND '$(__VsWherePath)' == '' AND '$(__ProgramFiles32)' != '' AND Exists('$(__ProgramFiles32)\Microsoft Visual Studio\Installer\vswhere.exe') ">$(__ProgramFiles32)\Microsoft Visual Studio\Installer\vswhere.exe</__VsWherePath>
+
+      <__VsInstallationPath Condition=" '$(__VsInstallationPath)' == '' AND '$(VSINSTALLDIR)' != '' ">$(VSINSTALLDIR)</__VsInstallationPath>
+    </PropertyGroup>
+
+    <Exec Condition=" '$(__IsWindows)' == 'True' AND '$(__VsInstallationPath)' == '' AND '$(__VsWherePath)' != '' "
+          Command="&quot;$(__VsWherePath)&quot; -prerelease -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath"
+          ConsoleToMSBuild="true"
+          EchoOff="true"
+          StandardOutputImportance="low"
+          StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" ItemName="__VsInstallLine" />
+    </Exec>
+
+    <PropertyGroup Condition=" '$(__VsInstallationPath)' == '' AND '@(__VsInstallLine)' != '' ">
+      <__VsInstallationPath>@(__VsInstallLine)</__VsInstallationPath>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" '$(__VsInstallationPath)' != '' ">
+      <__VsInstallationRoot>$([MSBuild]::NormalizeDirectory('$(__VsInstallationPath)'))</__VsInstallationRoot>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="__FindCMake" DependsOnTargets="__InitEnvironment">
+    <PropertyGroup>
+      <CMakePath Condition=" '$(CMakePath)' == '' AND '$(__VsInstallationRoot)' != '' AND Exists('$(__VsInstallationRoot)Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe') ">$(__VsInstallationRoot)Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe</CMakePath>
+      <CMakePath Condition=" '$(CMakePath)' == '' AND '$(__ProgramFiles32)' != '' AND Exists('$(__ProgramFiles32)\CMake\bin\cmake.exe') ">$(__ProgramFiles32)\CMake\bin\cmake.exe</CMakePath>
+      <CMakePath Condition=" '$(CMakePath)' == '' AND '$(__ProgramFiles64)' != '' AND Exists('$(__ProgramFiles64)\CMake\bin\cmake.exe') ">$(__ProgramFiles64)\CMake\bin\cmake.exe</CMakePath>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="__FindMSVC" DependsOnTargets="__InitEnvironment">
+    <PropertyGroup>
+      <MSVCRoot Condition=" '$(MSVCRoot)' != '' ">$([MSBuild]::NormalizeDirectory('$(MSVCRoot)'))</MSVCRoot>
+
+      <__MsvcVersionFile Condition=" '$(MSVCRoot)' == '' AND '$(__VsInstallationRoot)' != '' AND Exists('$(__VsInstallationRoot)VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt') ">$(__VsInstallationRoot)VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt</__MsvcVersionFile>
+      <__MsvcVersionFile Condition=" '$(__MsvcVersionFile)' == '' AND '$(VCINSTALLDIR)' != '' AND Exists('$(VCINSTALLDIR)\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt') ">$(VCINSTALLDIR)\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt</__MsvcVersionFile>
+    </PropertyGroup>
+
+    <ReadLinesFromFile Condition=" '$(MSVCRoot)' == '' AND '$(__MsvcVersionFile)' != '' "
+                       File="$(__MsvcVersionFile)">
+      <Output TaskParameter="Lines" ItemName="__MsvcVersionLine" />
+    </ReadLinesFromFile>
+
+    <PropertyGroup Condition=" '$(MSVCRoot)' == '' AND '@(__MsvcVersionLine)' != '' ">
+      <__MsvcVersion>@(__MsvcVersionLine)</__MsvcVersion>
+      <MSVCRoot Condition=" '$(__VsInstallationRoot)' != '' AND Exists('$(__VsInstallationRoot)VC\Tools\MSVC\$(__MsvcVersion)') ">$([MSBuild]::NormalizeDirectory('$(__VsInstallationRoot)VC\Tools\MSVC\$(__MsvcVersion)'))</MSVCRoot>
+      <MSVCRoot Condition=" '$(MSVCRoot)' == '' AND '$(VCINSTALLDIR)' != '' AND Exists('$(VCINSTALLDIR)\Tools\MSVC\$(__MsvcVersion)') ">$([MSBuild]::NormalizeDirectory('$(VCINSTALLDIR)\Tools\MSVC\$(__MsvcVersion)'))</MSVCRoot>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="__FindWindowsSDK" DependsOnTargets="__InitEnvironment">
+    <PropertyGroup>
+      <WindowsSDKRoot Condition=" '$(WindowsSDKRoot)' != '' ">$([MSBuild]::NormalizeDirectory('$(WindowsSDKRoot)'))</WindowsSDKRoot>
+
+      <__KitsRoot10 Condition=" '$(WindowsSDKRoot)' == '' AND '$(__IsWindows)' == 'True' ">$(Registry:HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows Kits\Installed Roots@KitsRoot10)</__KitsRoot10>
+      <__KitsRoot10 Condition=" '$(__KitsRoot10)' == '' AND '$(__IsWindows)' == 'True' ">$(Registry:HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows Kits\Installed Roots@KitsRoot10)</__KitsRoot10>
+
+      <WindowsSDKRoot Condition=" '$(WindowsSDKRoot)' == '' AND '$(__KitsRoot10)' != '' ">$([MSBuild]::NormalizeDirectory('$(__KitsRoot10)'))</WindowsSDKRoot>
+    </PropertyGroup>
+  </Target>
+</Project>

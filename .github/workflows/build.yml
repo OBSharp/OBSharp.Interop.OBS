@@ -74,10 +74,7 @@ jobs:
       - name: 还原
         run: dotnet restore --graph --artifacts-path artifacts
 
-      - name: 生成 OBS 绑定
-        run: dotnet msbuild src/OBSharp.Interop.OBS/OBSharp.Interop.OBS.csproj -t:GenerateObsBindings
-
-      - name: 打包
+      - name: 生成
         run: dotnet build --graph --artifacts-path artifacts --configuration Release --no-restore
 
       - name: 打包

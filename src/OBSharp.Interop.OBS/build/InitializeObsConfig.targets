@@ -1,0 +1,37 @@
+<Project>
+
+  <!-- 用 cmake 脚本模式运行 RenderObsconfig.cmake 来生成 obsconfig.h -->
+  <!-- 路径在依赖目标里计算：本文件在项目里导入得早，那时 IntermediateOutputPath 还没定义 -->
+  <Target Name="__InitObsConfigPaths">
+    <PropertyGroup>
+      <__ObsConfigTemplate>$(ObsDirectoryRoot)libobs\obsconfig.h.in</__ObsConfigTemplate>
+      <__ObsConfigScript>$(MSBuildThisFileDirectory)RenderObsconfig.cmake</__ObsConfigScript>
+      <__ObsConfigIncludeDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'obs-bindings\', 'include\'))</__ObsConfigIncludeDirectory>
+      <__ObsConfigOutput>$(__ObsConfigIncludeDirectory)obsconfig.h</__ObsConfigOutput>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="InitializeObsConfig"
+          DependsOnTargets="InitializeEnvironment;__InitObsConfigPaths"
+          Inputs="$(__ObsConfigTemplate);$(__ObsConfigScript);$(MSBuildThisFileFullPath)"
+          Outputs="$(__ObsConfigOutput)">
+
+    <Error Condition=" !Exists('$(__ObsConfigTemplate)') "
+           Text="未找到 obsconfig.h.in：$(__ObsConfigTemplate)" />
+    <Error Condition=" !Exists('$(__ObsConfigScript)') "
+           Text="未找到 RenderObsconfig.cmake：$(__ObsConfigScript)" />
+
+    <Exec Command="&quot;$(CMakePath)&quot; &quot;-DOBS_CONFIG_TEMPLATE=$(__ObsConfigTemplate)&quot; &quot;-DOBS_CONFIG_OUTPUT=$(__ObsConfigOutput)&quot; &quot;-DOBS_OBS_STUDIO_ROOT=$(ObsDirectoryRoot.TrimEnd('\'))&quot; -P &quot;$(__ObsConfigScript)&quot;"
+          EchoOff="true"
+          StandardOutputImportance="normal"
+          StandardErrorImportance="high" />
+
+    <PropertyGroup>
+      <__ObsConfigTemplate />
+      <__ObsConfigScript />
+      <__ObsConfigIncludeDirectory />
+      <__ObsConfigOutput />
+    </PropertyGroup>
+  </Target>
+
+</Project>
