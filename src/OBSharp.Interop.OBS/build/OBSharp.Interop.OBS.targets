@@ -9,7 +9,6 @@
     
   <PropertyGroup>
     <ObsBindingReturnStringMarshaller Condition=" '$(ObsBindingReturnStringMarshaller)' == '' ">OBSharp.Interop.OBS.NoFreeUTF8StringMarshaller</ObsBindingReturnStringMarshaller>
-    <ObsBindingNullableHandleMarshaller Condition=" '$(ObsBindingNullableHandleMarshaller)' == '' ">OBSharp.Interop.OBS.NullableSafeHandleMarshaller</ObsBindingNullableHandleMarshaller>
     <ObsBindingGeneratorCommand Condition=" '$(ObsBindingGeneratorCommand)' == '' ">dotnet tool run OBSharp.Interop.NativeBindGenerator --</ObsBindingGeneratorCommand>
   </PropertyGroup>
 
