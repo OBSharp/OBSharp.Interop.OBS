@@ -67,7 +67,6 @@
       <__ObsFrontendResponseLine Include="--import-trim-prefix $(ObsFrontendImportTrimPrefix)" />
       <__ObsFrontendResponseLine Include="--default-native-methods-class-name $(ObsFrontendNativeMethodsClass)" />
       <__ObsFrontendResponseLine Include="--return-string-marshaller $(ObsBindingReturnStringMarshaller)" />
-      <__ObsFrontendResponseLine Include="--nullable-handle-marshaller $(ObsBindingNullableHandleMarshaller)" />
       <__ObsFrontendResponseLine Include="--type-define-output &quot;$(__ObsFrontendTypeDefineDirectory.TrimEnd('\'))&quot;" />
       <__ObsFrontendResponseLine Include="--native-method-output &quot;$(__ObsFrontendNativeMethodDirectory.TrimEnd('\'))&quot;" />
       <__ObsFrontendResponseLine Include="--managed-method-output &quot;$(__ObsFrontendManagedMethodDirectory.TrimEnd('\'))&quot;" />

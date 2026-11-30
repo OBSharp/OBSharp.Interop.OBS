@@ -66,7 +66,6 @@
       <__LibobsBindingResponseLine Include="--trim-prefix $(LibobsTrimPrefix)" />
       <__LibobsBindingResponseLine Include="--default-native-methods-class-name $(LibobsNativeMethodsClass)" />
       <__LibobsBindingResponseLine Include="--return-string-marshaller $(ObsBindingReturnStringMarshaller)" />
-      <__LibobsBindingResponseLine Include="--nullable-handle-marshaller $(ObsBindingNullableHandleMarshaller)" />
       <__LibobsBindingResponseLine Include="--type-define-output &quot;$(__LibobsBindingTypeDefineDirectory.TrimEnd('\'))&quot;" />
       <__LibobsBindingResponseLine Include="--native-method-output &quot;$(__LibobsBindingNativeMethodDirectory.TrimEnd('\'))&quot;" />
       <__LibobsBindingResponseLine Include="--managed-method-output &quot;$(__LibobsBindingManagedMethodDirectory.TrimEnd('\'))&quot;" />
