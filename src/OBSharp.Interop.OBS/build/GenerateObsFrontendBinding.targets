@@ -14,8 +14,8 @@
     <ObsFrontendNativeMethodsClass Condition=" '$(ObsFrontendNativeMethodsClass)' == '' ">ObsFrontend</ObsFrontendNativeMethodsClass>
     <!-- 导入类型要沿用 libobs 趟的名字：前缀必须取 libobs 趟的 trim-prefix 选项，
          否则前端趟按 ObsFrontend 剥完会得到 ObsScene，外层命名空间解析不到 libobs 趟的 Scene -->
-    <ObsFrontendImportTrimPrefix Condition=" '$(ObsFrontendImportTrimPrefix)' == '' AND '$(LibobsTrimPrefix)' != '' ">$(LibobsTrimPrefix)</ObsFrontendImportTrimPrefix>
-    <ObsFrontendImportTrimPrefix Condition=" '$(ObsFrontendImportTrimPrefix)' == '' ">Obs</ObsFrontendImportTrimPrefix>
+    <ObsFrontendExternalTrimPrefix Condition=" '$(ObsFrontendExternalTrimPrefix)' == '' AND '$(LibobsTrimPrefix)' != '' ">$(LibobsTrimPrefix)</ObsFrontendExternalTrimPrefix>
+    <ObsFrontendExternalTrimPrefix Condition=" '$(ObsFrontendExternalTrimPrefix)' == '' ">Obs</ObsFrontendExternalTrimPrefix>
   </PropertyGroup>
 
   <Target Name="__InitObsFrontendBindingPaths" DependsOnTargets="InitializeEnvironment">
@@ -63,11 +63,11 @@
       <__ObsFrontendResponseLine Include="--namespace $(ObsFrontendBindingNamespace)" />
       <__ObsFrontendResponseLine Include="--library-name $(ObsFrontendLibraryName)" />
       <__ObsFrontendResponseLine Include="--trim-prefix $(ObsFrontendTrimPrefix)" />
-      <__ObsFrontendResponseLine Include="--import-system-headers" />
-      <__ObsFrontendResponseLine Include="--import-trim-prefix $(ObsFrontendImportTrimPrefix)" />
+      <__ObsFrontendResponseLine Include="--exclude-system-headers" />
+      <__ObsFrontendResponseLine Include="--external-trim-prefix $(ObsFrontendExternalTrimPrefix)" />
       <__ObsFrontendResponseLine Include="--default-native-methods-class-name $(ObsFrontendNativeMethodsClass)" />
       <__ObsFrontendResponseLine Include="--return-string-marshaller $(ObsBindingReturnStringMarshaller)" />
-      <__ObsFrontendResponseLine Include="--type-define-output &quot;$(__ObsFrontendTypeDefineDirectory.TrimEnd('\'))&quot;" />
+      <__ObsFrontendResponseLine Include="--type-definition-output &quot;$(__ObsFrontendTypeDefineDirectory.TrimEnd('\'))&quot;" />
       <__ObsFrontendResponseLine Include="--native-method-output &quot;$(__ObsFrontendNativeMethodDirectory.TrimEnd('\'))&quot;" />
       <__ObsFrontendResponseLine Include="--managed-method-output &quot;$(__ObsFrontendManagedMethodDirectory.TrimEnd('\'))&quot;" />
       <__ObsFrontendResponseLine Include="--constant-output &quot;$(__ObsFrontendConstantDirectory.TrimEnd('\'))&quot;" />
