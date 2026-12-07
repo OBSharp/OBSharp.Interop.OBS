@@ -19,7 +19,7 @@
     <PackageProjectUrl>https://github.com/OBSharp/OBSharp.Interop.OBS</PackageProjectUrl>
     <RepositoryUrl>https://github.com/OBSharp/OBSharp.Interop.OBS.git</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageLicenseExpression>GPL-2.0-or-later</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
     <IncludeSymbols>True</IncludeSymbols>
