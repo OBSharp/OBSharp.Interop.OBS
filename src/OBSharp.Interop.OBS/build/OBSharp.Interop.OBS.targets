@@ -35,6 +35,16 @@
     <ObsFrontendInclude Include="$(ObsDirectoryRoot)frontend\api\obs-frontend-api.h" />
   </ItemGroup>
 
+    <ItemGroup>
+      <!-- 由 src\OBSharp.Interop.OBS\ObsServiceRegistration.cs 手写维护的导出：
+           OBS 的 *_s 注册函数里 size 是 sizeof(struct) 而不是元素个数，
+           通用生成器按「指针 + 长度」折叠成跨度会得到错误语义。 -->
+      <LibobsExcludeSymbol Include="obs_register_source_s" />
+      <LibobsExcludeSymbol Include="obs_register_encoder_s" />
+      <LibobsExcludeSymbol Include="obs_register_output_s" />
+      <LibobsExcludeSymbol Include="obs_register_service_s" />
+      <LibobsExcludeSymbol Include="obs_hotkeys_set_translations_s" />
+    </ItemGroup>
 
   <Import Project="$(MSBuildThisFileDirectory)InitializeEnvironment.targets" />
   <Import Project="$(MSBuildThisFileDirectory)InitializeObsConfig.targets" />

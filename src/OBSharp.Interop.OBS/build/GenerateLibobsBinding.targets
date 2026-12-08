@@ -71,6 +71,7 @@
       <__LibobsBindingResponseLine Include="--managed-method-output &quot;$(__LibobsBindingManagedMethodDirectory.TrimEnd('\'))&quot;" />
       <__LibobsBindingResponseLine Include="--constant-output &quot;$(__LibobsBindingConstantDirectory.TrimEnd('\'))&quot;" />
       <__LibobsBindingResponseLine Include="@(LibobsInclude->'--header &quot;%(FullPath)&quot;')" />
+      <__LibobsBindingResponseLine Include="@(LibobsExcludeSymbol->'--exclude-symbol &quot;%(Identity)&quot;')" />
       <__LibobsBindingResponseLine Include="--" />
       <__LibobsBindingResponseLine Include="-x c" />
       <__LibobsBindingResponseLine Include="@(__LibobsBindingInclude->'-I &quot;%(Identity)&quot;')" />
@@ -109,7 +110,7 @@
 
   <Target Name="GenerateLibobsBinding"
           DependsOnTargets="InitializeEnvironment;InitializeObsConfig;__InitLibobsBindingPaths;__WriteLibobsBindingResponseFile;__EnsureLibobsBindingOutputs"
-          Inputs="@(LibobsInclude);$(__LibobsBindingIncludeDirectory)obsconfig.h;$(MSBuildThisFileFullPath)"
+          Inputs="@(LibobsInclude);$(__LibobsBindingResponseFile);$(__LibobsBindingIncludeDirectory)obsconfig.h;$(MSBuildThisFileFullPath)"
           Outputs="$(__LibobsBindingStamp)">
 
     <Error Condition=" '@(LibobsInclude)' == '' "
