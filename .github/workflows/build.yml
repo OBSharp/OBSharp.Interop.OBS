@@ -46,7 +46,15 @@ jobs:
             --store-password-in-clear-text
 
       - name: 还原 .Net 工具
-        run: dotnet tool restore
+        # Workaround from https://github.com/dotnet/sdk/issues/53783#issuecomment-4485149783
+        run: |
+          dotnet tool restore
+          if ($LASTEXITCODE -ne 0) {
+            dotnet tool restore
+          }
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
 
       - name: 生成版本文件
         run: |
