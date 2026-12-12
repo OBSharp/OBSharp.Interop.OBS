@@ -13,8 +13,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- obs.dll 绑定的公开头文件清单：obs.h 是伞形头文件，其余公开头需要显式列出；
-         util\base.h 只为收集其中的 LOG_* 枚举常量。 -->
+    <!-- obs.dll 绑定的头文件清单：obs.h 是伞形头文件，其余公开头需要显式列出；
+         util\base.h 提供 LOG_* 枚举常量，util\platform.h 提供平台相关导出函数。 -->
     <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs.h" />
     <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-data.h" />
     <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-properties.h" />
@@ -32,6 +32,7 @@
     <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-av1.h" />
     <LibobsInclude Include="$(ObsDirectoryRoot)libobs\obs-nal.h" />
     <LibobsInclude Include="$(ObsDirectoryRoot)libobs\util\base.h" />
+    <LibobsInclude Include="$(ObsDirectoryRoot)libobs\util\platform.h" />
     <ObsFrontendInclude Include="$(ObsDirectoryRoot)frontend\api\obs-frontend-api.h" />
   </ItemGroup>
 
