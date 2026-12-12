@@ -10,13 +10,13 @@
   <PropertyGroup>
     <ObsFrontendBindingNamespace Condition=" '$(ObsFrontendBindingNamespace)' == '' ">OBSharp.Interop.OBS.Frontend</ObsFrontendBindingNamespace>
     <ObsFrontendLibraryName Condition=" '$(ObsFrontendLibraryName)' == '' ">obs-frontend-api</ObsFrontendLibraryName>
-    <ObsFrontendTrimPrefix Condition=" '$(ObsFrontendTrimPrefix)' == '' ">ObsFrontend</ObsFrontendTrimPrefix>
     <ObsFrontendNativeMethodsClass Condition=" '$(ObsFrontendNativeMethodsClass)' == '' ">ObsFrontend</ObsFrontendNativeMethodsClass>
-    <!-- 导入类型要沿用 libobs 趟的名字：前缀必须取 libobs 趟的 trim-prefix 选项，
-         否则前端趟按 ObsFrontend 剥完会得到 ObsScene，外层命名空间解析不到 libobs 趟的 Scene -->
-    <ObsFrontendExternalTrimPrefix Condition=" '$(ObsFrontendExternalTrimPrefix)' == '' AND '$(LibobsTrimPrefix)' != '' ">$(LibobsTrimPrefix)</ObsFrontendExternalTrimPrefix>
     <ObsFrontendExternalTrimPrefix Condition=" '$(ObsFrontendExternalTrimPrefix)' == '' ">Obs</ObsFrontendExternalTrimPrefix>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ObsFrontendTrimPrefix Include="ObsFrontend" />
+  </ItemGroup>
 
   <Target Name="__InitObsFrontendBindingPaths" DependsOnTargets="InitializeEnvironment">
     <PropertyGroup>
@@ -62,7 +62,7 @@
       <__ObsFrontendResponseLine Include="c" />
       <__ObsFrontendResponseLine Include="--namespace $(ObsFrontendBindingNamespace)" />
       <__ObsFrontendResponseLine Include="--library-name $(ObsFrontendLibraryName)" />
-      <__ObsFrontendResponseLine Include="--trim-prefix $(ObsFrontendTrimPrefix)" />
+      <__ObsFrontendResponseLine Include="@(ObsFrontendTrimPrefix->'--trim-prefix %(Identity)')" />
       <__ObsFrontendResponseLine Include="--exclude-system-headers" />
       <__ObsFrontendResponseLine Include="--external-trim-prefix $(ObsFrontendExternalTrimPrefix)" />
       <__ObsFrontendResponseLine Include="--default-native-methods-class-name $(ObsFrontendNativeMethodsClass)" />

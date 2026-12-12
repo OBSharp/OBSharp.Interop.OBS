@@ -16,9 +16,12 @@
   <PropertyGroup>
     <LibobsBindingNamespace Condition=" '$(LibobsBindingNamespace)' == '' ">OBSharp.Interop.OBS</LibobsBindingNamespace>
     <LibobsLibraryName Condition=" '$(LibobsLibraryName)' == '' ">obs</LibobsLibraryName>
-    <LibobsTrimPrefix Condition=" '$(LibobsTrimPrefix)' == '' ">Obs</LibobsTrimPrefix>
     <LibobsNativeMethodsClass Condition=" '$(LibobsNativeMethodsClass)' == '' ">Obs</LibobsNativeMethodsClass>
   </PropertyGroup>
+
+  <ItemGroup>
+    <LibobsTrimPrefix Include="Obs" />
+  </ItemGroup>
 
   <!-- 路径在依赖目标里计算：本文件在项目里导入得早，那时 IntermediateOutputPath 还没定义 -->
   <Target Name="__InitLibobsBindingPaths" DependsOnTargets="InitializeEnvironment">
@@ -63,7 +66,7 @@
       <__LibobsBindingResponseLine Include="c" />
       <__LibobsBindingResponseLine Include="--namespace $(LibobsBindingNamespace)" />
       <__LibobsBindingResponseLine Include="--library-name $(LibobsLibraryName)" />
-      <__LibobsBindingResponseLine Include="--trim-prefix $(LibobsTrimPrefix)" />
+      <__LibobsBindingResponseLine Include="@(LibobsTrimPrefix->'--trim-prefix %(Identity)')" />
       <__LibobsBindingResponseLine Include="--default-native-methods-class-name $(LibobsNativeMethodsClass)" />
       <__LibobsBindingResponseLine Include="--return-string-marshaller $(ObsBindingReturnStringMarshaller)" />
       <__LibobsBindingResponseLine Include="--type-definition-output &quot;$(__LibobsBindingTypeDefineDirectory.TrimEnd('\'))&quot;" />
